@@ -1,22 +1,13 @@
 {
-  "name": "Finanzas en pareja",
-  "short_name": "En pareja",
+  "name": "Finanzas",
+  "short_name": "Finanzas",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#ECF1F1",
-  "theme_color": "#0E8C80",
+  "background_color": "#eef0fb",
+  "theme_color": "#6c5cf5",
   "icons": [
-    {
-      "src": "icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png"
-    },
-    {
-      "src": "icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    }
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
   ]
 }
