@@ -79,6 +79,9 @@ button{font:inherit;color:inherit}
 .br .nm{cursor:pointer}
 .trk{height:10px;border-radius:9px;background:var(--soft);overflow:hidden}
 .trk span{display:block;height:100%;border-radius:9px;background:var(--pri)}
+.cch{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.cch span{font-size:12px;color:var(--mut);background:var(--soft);border-radius:9px;padding:2px 8px}
+.bars .pc+.pc{border-top:1px solid var(--line);padding-top:12px}
+.pills button:disabled{opacity:.45;cursor:default}
 .trk.mini{width:90px;height:6px;flex:none}
 .rg{width:100%;accent-color:var(--pri);height:28px;margin:0}
 .cols{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;align-items:end;height:180px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px 10px 10px;box-shadow:var(--shadow)}
@@ -367,25 +370,27 @@ function gastadoCat(cat,k,shared){
 const semana=()=>{const d=new Date(HOY+'T12:00');const a=new Date(d);a.setDate(d.getDate()-(d.getDay()+6)%7);const b=new Date(a);b.setDate(a.getDate()+6);const s=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');return[s(a),s(b)]};
 function gastoSem(cat,shared){const[a,b]=semana();const ks=[...new Set([a.slice(0,7),b.slice(0,7)])];return ks.flatMap(k=>shared?shMovs(k):ownMovs(k)).filter(x=>x.tipo==='gasto'&&x.cat===cat&&x.fecha>=a&&x.fecha<=b).reduce((a,x)=>a+x.monto,0)}
 const pm=p=>p.per==='semana'?p.m*(new Date(+M0.slice(0,4),+M0.slice(5,7),0).getDate())/7:p.m;
+const pcats=p=>p.cats&&p.cats.length?p.cats:(p.cat?[p.cat]:[]);
+function presuG(p,sh){const sem=p.per==='semana';return pcats(p).reduce((a,c)=>a+(sem?gastoSem(c,sh):gastadoCat(c,M0,sh)),0)}
+function presuDe(cat,col){return D[col].find(p=>p.kind==='presu'&&pcats(p).includes(cat))}
 function presuRow(p,col,per){
- const sh=col==='comp',r=sh&&per?mine(p):1,val=p.m*r;const sem=p.per==='semana';const g=(sem?gastoSem(p.cat,sh):gastadoCat(p.cat,M0,sh))*r;const q=val?g/val:0;const color=q>1?'var(--bad)':q>.75?'var(--warn)':'var(--ok)';
- const mx=sem?Math.max(100000,Math.ceil(p.m*2/10000)*10000):Math.max(300000,Math.ceil(p.m*2/50000)*50000);
- return `<div class="br"><div class="l"><span class="nm" data-ed="${col}:${p.id}">${CAT(p.cat)[1]} ${sh&&per?'<span class="tag">Compartido</span>':''}${esc(p.nm)}${sem?' · por semana':''} ✎</span><b id="pv-${p.id}">${f0(val)}</b></div><input type="range" class="rg" min="0" max="${mx}" step="${sem?1000:5000}" value="${p.m}" data-presu="${col}:${p.id}" data-r="${r}" aria-label="${esc(p.nm)}"><div class="l sm"><span>Gastado ${sem?'esta semana ':''}${f0(g)}${sh&&per?' (tu parte)':''}</span><span class="trk mini"><span style="width:${Math.min(100,q*100)}%;background:${color}"></span></span></div></div>`}
+ const sh=col==='comp',r=sh&&per?mine(p):1,val=p.m*r;const sem=p.per==='semana';const g=presuG(p,sh)*r;const q=val?g/val:0;const color=q>1?'var(--bad)':q>.75?'var(--warn)':'var(--ok)';const left=val-g;
+ return `<div class="br pc" data-ed="${col}:${p.id}" style="cursor:pointer"><div class="l"><span class="nm"><b>${esc(p.nm)}</b> ${sh&&per?'<span class="tag">Compartido</span> ':''}<span class="tag">${sem?'por semana':'por mes'}</span></span><b>${f0(val)}</b></div><div class="trk"><span style="width:${Math.min(100,q*100)}%;background:${color}"></span></div><div class="l sm"><span>Gastado ${f0(g)}${sh&&per?' (tu parte)':''}</span><span style="color:${left<0?'var(--bad)':'var(--ink)'};font-weight:700">${left<0?'Te pasaste '+f0(-left):'Te quedan '+f0(left)}</span></div><div class="cch">${pcats(p).map(c=>`<span>${CAT(c)[1]} ${esc(CAT(c)[2])}</span>`).join('')}</div></div>`}
 function vPresu(){
  const per=S.mod==='personal';
  const mine_=D.pers.filter(p=>p.kind==='presu'),comp=D.comp.filter(p=>p.kind==='presu');
- if(!per){const tot=comp.reduce((a,p)=>a+pm(p),0),g=comp.reduce((a,p)=>a+gastadoCat(p.cat,M0,true),0);const r=resumen(M0);const t=r.santi+r.meli||1;
+ if(!per){const tot=comp.reduce((a,p)=>a+pm(p),0),g=comp.reduce((a,p)=>a+pcats(p).reduce((b,c)=>b+gastadoCat(c,M0,true),0),0);const r=resumen(M0);const t=r.santi+r.meli||1;
   return top()+`<div class="hero"><small>Presupuesto juntos, ${mNom(M0)}</small><div class="big">${fmt(tot)}</div><div class="prog"><span style="width:${tot?Math.min(100,g/tot*100):0}%"></span></div><div class="row"><span>Gastado ${f0(g)}</span><span>A cada uno ${f0(tot/2)}</span></div></div>
 <div class="sec"><h3>Presupuestos</h3><span data-open="presu">+ Nuevo</span></div>${comp.length?`<div class="bars">${comp.map(p=>presuRow(p,'comp',false)).join('')}</div>`:'<div class="empty">Creá un presupuesto para gastar juntos (ej. súper, salidas). Aparece también en el Personal de cada uno, con su parte.</div>'}
 <div class="sec"><h3>Quién puso en ${mNom(M0)}</h3></div><div class="bars"><div><div class="split"><span style="width:${r.santi/t*100}%;background:var(--pri)"></span><span style="flex:1;background:#d6407e"></span></div><div class="br"><div class="l"><span>Santi ${f0(r.santi)}</span><span>Meli ${f0(r.meli)}</span></div></div></div></div>`}
  const c=cfg(),metas=D.pers.filter(m=>m.kind==='meta');const m=metas.find(x=>x.id===c.obj)||metas[0];
  const comp_=proj(true,M0).tot;const sb=mine_.reduce((a,p)=>a+pm(p),0)+comp.reduce((a,p)=>a+pm(p)*mine(p),0);const queda=c.sueldo-comp_-sb;
  const meses=m?Math.max(1,mdiff(M0,(m.fecha||addM(M0,12)).slice(0,7))):1;const need=m?Math.max(0,Math.round((m.obj-(m.ahorrado||0))/meses/1000)*1000):0;
- let h=top()+persBlock()+`<div class="hero"><small>Objetivo</small>${metas.length?`<div class="mp">${metas.map(x=>`<button data-obj="${x.id}" class="${m&&x.id===m.id?'on':''}">${esc(x.nm)}</button>`).join('')}</div>
+ let h=top()+persBlock()+`<div class="sec" style="margin-top:4px"><h3>Presupuestos</h3><span data-open="presu">+ Nuevo</span></div>${mine_.length||comp.length?`<div class="bars">${mine_.map(p=>presuRow(p,'pers',true)).join('')}${comp.map(p=>presuRow(p,'comp',true)).join('')}</div>`:'<div class="empty">Creá un presupuesto: nombre, monto, por semana o por mes, y las categorías que entran.</div>'}
+<div class="sec"><h3>Objetivo</h3></div><div class="hero"><small>Objetivo</small>${metas.length?`<div class="mp">${metas.map(x=>`<button data-obj="${x.id}" class="${m&&x.id===m.id?'on':''}">${esc(x.nm)}</button>`).join('')}</div>
 <div class="row" style="margin-top:12px"><span>Necesitás por mes</span><span>hasta ${m.fecha?mNomY(m.fecha.slice(0,7)):'—'}</span></div><div class="big">${fmt(need)}</div>
 <div class="prog"><span id="pbar" style="width:${need?Math.max(0,Math.min(100,queda/need*100)):100}%"></span></div><div class="row"><span>Te queda <b id="queda">${f0(queda)}</b></span><b id="estado">${queda>=need?'Llegás ✓':'Faltan '+f0(need-queda)}</b></div>`:`<div class="big">${fmt(queda)}</div><div class="row"><span>Te queda por mes</span><span data-open="meta" style="cursor:pointer">+ Crear una meta</span></div>`}</div>
 <div class="sec"><h3>Cuentas del mes</h3><span>${mNom(M0)}</span></div><div class="bars cta"><div><span>Sueldo</span><b>${f0(c.sueldo)}</b></div><div data-tab="proy" style="cursor:pointer;color:var(--pri)"><span>Proyección (fijos y cuotas) ›</span><b>−${f0(comp_)}</b></div><div><span>Presupuestos</span><b id="sb">−${f0(sb)}</b></div><div class="tot"><span>Para el objetivo</span><b id="queda2">${f0(queda)}</b></div></div>
-<div class="sec"><h3>Presupuestos</h3><span data-open="presu">+ Nuevo</span></div>${mine_.length||comp.length?`<div class="bars">${mine_.map(p=>presuRow(p,'pers',true)).join('')}${comp.map(p=>presuRow(p,'comp',true)).join('')}</div>`:'<div class="empty">Creá presupuestos por rubro y mirá si llegás a tu meta.</div>'}
 <div class="sec"><h3>Metas</h3><span data-open="meta">+ Nueva</span></div>${metas.length?`<div class="bars">${metas.map(x=>{const q=x.obj?(x.ahorrado||0)/x.obj:0;return `<div class="br" data-ed="pers:${x.id}" style="cursor:pointer"><div class="l"><span><b>${esc(x.nm)}</b> ✎</span><span>${Math.round(q*100)}%</span></div><div class="trk"><span style="width:${Math.min(100,q*100)}%"></span></div><div class="l" style="margin:5px 0 0"><span style="color:var(--mut)">${f0(x.ahorrado||0)} de ${f0(x.obj)}</span><span>${x.fecha?mNomY(x.fecha.slice(0,7)):''}</span></div></div>`}).join('')}</div>`:'<div class="empty">Sin metas todavía.</div>'}`;
  return h;
 }
@@ -413,7 +418,7 @@ let F=null;
 const pills=(f,arr,cur)=>`<div class="pills">${arr.map(([v,l])=>`<button data-f="${f}" data-v="${esc(v)}" class="${String(cur)===String(v)?'on':''}">${l}</button>`).join('')}</div>`;
 const paraDe=ps=>ps===50?'ambos':(S.yo==='santi')===(ps===100)?'yo':ps===0||ps===100?'otro':'custom';
 const psDe=p=>p==='ambos'?50:p==='yo'?(S.yo==='santi'?100:0):(S.yo==='santi'?0:100);
-function nuevoF(kind,extra){return Object.assign({kind,m:'',t:'',cat:'',catAuto:true,medio:'MP',n:1,x:1,tot:3,per:'mes',fr:'mensual',dia:'10',fecha:HOY,comp:S.mod==='pareja',pago:S.yo,parteS:50,sub:'dj',metaId:'',de:S.yo,obj:'',a:'',mes:addM(M0,12),edit:null,delAsk:false},extra||{})}
+function nuevoF(kind,extra){return Object.assign({kind,m:'',t:'',cat:'',catAuto:true,medio:'MP',n:1,x:1,tot:3,cats:[],per:'mes',fr:'mensual',dia:'10',fecha:HOY,comp:S.mod==='pareja',pago:S.yo,parteS:50,sub:'dj',metaId:'',de:S.yo,obj:'',a:'',mes:addM(M0,12),edit:null,delAsk:false},extra||{})}
 function openSheet(f){F=f;drawSheet();$('layer').classList.add('open');document.body.style.overflow='hidden'}
 function closeSheet(){$('layer').classList.remove('open');document.body.style.overflow='';F=null}
 const TIT={gasto:'Anotar gasto',cuota:'Cuota del resumen',fijo:'Gasto fijo',ingreso:'Ingreso',saldo:'Pago entre ustedes',presu:'Presupuesto',meta:'Meta',ajustes:'Ajustes'};
@@ -422,7 +427,7 @@ function drawSheet(){
  const K=F.kind,per=S.mod==='personal';
  const kinds=per?[['gasto','Gasto'],['cuota','Cuota'],['fijo','Fijo'],['ingreso','Ingreso']]:[['gasto','Gasto'],['cuota','Cuota'],['fijo','Fijo']];
  const showSeg=!F.edit&&!F.fijoRef&&['gasto','cuota','fijo','ingreso'].includes(K);
- const ph={gasto:'Ej: súper, nafta, cena',cuota:'Qué compraste. Ej: heladera',fijo:'Nombre. Ej: alquiler, gimnasio',ingreso:'Nota. Ej: fecha en Rosario',presu:'Nombre. Ej: súper del mes',meta:'Nombre. Ej: casa, viaje'}[K];
+ const ph={gasto:'Ej: súper, nafta, cena',cuota:'Qué compraste. Ej: heladera',fijo:'Nombre. Ej: alquiler, gimnasio',ingreso:'Nota. Ej: fecha en Rosario',presu:'Nombre. Ej: Gustos, Comida',meta:'Nombre. Ej: casa, viaje'}[K];
  const mph={cuota:'Valor de la cuota',presu:'Monto',meta:'Objetivo'}[K]||'0';
  $('sheet').innerHTML=`<div class="grab"></div><h4>${F.edit?'Corregir':TIT[K]}<button data-a="cerrar">Cancelar</button></h4>
 ${showSeg?`<div class="seg">${kinds.map(([v,l])=>`<button data-kind="${v}" class="${K===v?'on':''}">${l}</button>`).join('')}</div>`:''}
@@ -450,7 +455,7 @@ function drawRest(){
 <div class="sw"><span>Vence el día</span><input id="f-d" inputmode="numeric" style="width:64px;text-align:center" value="${esc(F.dia)}"></div>`+(F.fr!=='mensual'?`<div class="slab">Próximo vencimiento</div>${pills('desde',[0,1,2,3,4,5].map(i=>[addM(M0,i),mCorto(addM(M0,i))]),F.desde||M0)}`:'')+compT;if(F.comp)h+=quien('¿Quién lo paga?',false)+para()}
  else if(K==='ingreso'){const metas=D.pers.filter(m=>m.kind==='meta');h=`<div class="slab">Qué es</div>${pills('sub',Object.entries(SUBS),F.sub)}`+(metas.length?`<div class="slab">¿Va a una meta?</div>${pills('metaId',[['','No']].concat(metas.map(m=>[m.id,esc(m.nm)])),F.metaId)}`:'')+fecha}
  else if(K==='saldo'){h=`<div class="slab">Quién le pasó plata a quién</div>${pills('de',[[S.yo,'Yo le pasé a '+o],[other(S.yo),o+' me pasó']],F.de)}`+fecha+(F.de===S.yo?`<p class="hint">Queda "sin confirmar" hasta que ${o} diga que le llegó.</p>`:'')}
- else if(K==='presu'){h=catP()+`<div class="slab">Cada cuánto</div>${pills('per',[['mes','Por mes'],['semana','Por semana']],F.per)}`+(per?compT:'')+(F.comp?para():'')}
+ else if(K==='presu'){const pc=per&&!F.comp?'pers':'comp';const oid=F.edit&&F.edit.id;h=`<div class="slab">Categorías que entran (tocá varias)</div><div class="pills">${CATS.map(c=>c[0]).map(c=>{const o=D[pc].find(p=>p.kind==='presu'&&p.id!==oid&&pcats(p).includes(c));return o?`<button disabled>${CAT(c)[1]} ${CAT(c)[2]} · en ${esc(o.nm)}</button>`:`<button data-f="cats" data-v="${c}" class="${F.cats.includes(c)?'on':''}">${CAT(c)[1]} ${CAT(c)[2]}</button>`}).join('')}</div><div class="slab">Cada cuánto</div>${pills('per',[['mes','Por mes'],['semana','Por semana']],F.per)}`+(per?compT:'')+(F.comp?para():'')}
  else if(K==='meta'){h=`<div class="sw"><span>Para cuándo</span><input id="f-mes" type="month" value="${esc(F.mes)}"></div>`}
  $('srest').innerHTML=h;
 }
@@ -467,9 +472,10 @@ function drawPrev(){
  if(K==='fijo'&&m){const r=F.comp?yo(F.parteS):1;h=`<div><span>En tu Proyección</span><b>${f0(m*r)} ${F.fr==='mensual'?'por mes':F.fr==='bimestral'?'cada 2 meses':'por año'}</b></div>${F.comp?`<div><span>En Pareja, fijos de la casa</span><b>${f0(m)}</b></div>`:''}`}
  if(K==='presu'&&m&&F.comp){const r=yo(F.parteS),u=F.per==='semana'?'por semana':'por mes';h=`<div><span>En Pareja</span><b>${f0(m)} ${u}</b></div><div><span>En tu Personal</span><b>${f0(m*r)}</b></div><div><span>En el de ${o}</span><b>${f0(m*(1-r))}</b></div>`}
  if(K==='ingreso'&&m&&F.metaId){const mt=D.pers.find(x=>x.id===F.metaId);if(mt)h=`<div><span>${esc(mt.nm)} pasa a tener</span><b>${f0((mt.ahorrado||0)+(F.edit?0:m))}</b></div>`}
+ if(K==='gasto'&&m&&F.cat&&!F.edit&&TJ[F.medio]===undefined){const col=F.comp?'comp':'pers';const pb=presuDe(F.cat,col);if(pb){const left=pb.m-presuG(pb,col==='comp')-m;h+=`<div><span>${esc(pb.nm)}: ${left<0?'te pasás':'te quedan'} ${pb.per==='semana'?'esta semana':'este mes'}</span><b style="color:${left<0?'var(--bad)':'inherit'}">${f0(Math.abs(left))}</b></div>`}}
  $('sprev').innerHTML=h?`<div class="prev">${h}</div>`:'';
 }
-function okF(){const K=F.kind,m=num(F.m);if(!m)return false;if(K==='gasto')return !!F.cat;if(['cuota','fijo','presu','meta'].includes(K))return !!F.t.trim()&&(K!=='presu'||!!F.cat);return true}
+function okF(){const K=F.kind,m=num(F.m);if(!m)return false;if(K==='gasto')return !!F.cat;if(['cuota','fijo','presu','meta'].includes(K))return !!F.t.trim()&&(K!=='presu'||F.cats.length>0);return true}
 function drawAct(){if(!$('sact'))return;const o=NAME[other(S.yo)];const sh=F.edit&&F.edit.col!=='pers';
  $('sact').innerHTML=`<button class="save" data-a="guardar" ${okF()?'':'disabled'}>${F.edit?'Guardar cambios':'Guardar'}</button>`+(F.edit?`${sh?`<p class="hint">Si lo cambiás o lo borrás, se corrige también para ${o}.</p>`:''}${F.edit.virt?`<p class="hint">Es una cuota: el cambio aplica a todas las cuotas de esta compra.</p>`:''}<button class="del${F.delAsk?' ask':''}" data-a="borrar">${F.delAsk?'Sí, borrar'+(sh?' para los dos':''):'Borrar'}</button>`:'');}
 function drawAjustes(){const c=cfg();
@@ -491,7 +497,7 @@ function openEdit(ref){const[col,id]=ref.split(':');const x=(D[col]||[]).find(y=
  else if(x.kind==='mov')f=nuevoF('gasto',{...base,m:String(x.monto),t:x.det,cat:x.cat,fecha:x.fecha,medio:x.medio||'MP',comp:false});
  else if(x.kind==='cuota')f=nuevoF('cuota',{...base,edit:{col,id,virt:true},m:String(x.c),t:x.det,cat:x.cat,medio:x.tj,x:Math.max(1,Math.min(x.n,cuotaNum(x,M0))),tot:x.n,comp:col==='comp',pago:x.pago||S.yo,parteS:x.parteS??50});
  else if(x.kind==='fijo')f=nuevoF('fijo',{...base,m:String(x.m),t:x.nm,cat:x.cat||'casa',fr:x.fr,dia:String(x.dia),desde:x.desde,comp:col==='comp',pago:x.pago||S.yo,parteS:x.parteS??50,pagos:x.pagos||{}});
- else if(x.kind==='presu')f=nuevoF('presu',{...base,m:String(x.m),t:x.nm,cat:x.cat,per:x.per==='semana'?'semana':'mes',comp:col==='comp',parteS:x.parteS??50});
+ else if(x.kind==='presu')f=nuevoF('presu',{...base,m:String(x.m),t:x.nm,cat:x.cat,cats:pcats(x).slice(),per:x.per==='semana'?'semana':'mes',comp:col==='comp',parteS:x.parteS??50});
  else if(x.kind==='meta')f=nuevoF('meta',{...base,m:String(x.obj),t:x.nm,a:String(x.ahorrado||0),mes:(x.fecha||addM(M0,12)).slice(0,7)});
  if(f){if(col==='comp'||col==='movs')S.mod=S.mod;openSheet(f)}}
 /* guardar */
@@ -506,7 +512,7 @@ async function guardar(){
  else if(K==='fijo'){col=F.comp?'comp':'pers';doc={kind:'fijo',nm:t,cat:F.cat||guess(t)||'casa',m,dia:Math.min(31,Math.max(1,+F.dia||10)),fr:F.fr,desde:F.fr==='mensual'?(F.desde||M0):(F.desde||M0),pagos:F.pagos||{},creado:now};if(F.comp)Object.assign(doc,{pago:F.pago,parteS:F.parteS,por:yo})}
  else if(K==='ingreso'){col='pers';doc={kind:'mov',tipo:'ingreso',sub:F.sub,fecha:F.fecha,det:t||SUBS[F.sub],monto:m,metaId:F.metaId||'',creado:now}}
  else if(K==='saldo'){col='movs';doc={tipo:'saldo',fecha:F.fecha,monto:m,de:F.de,estado:F.de===yo?'pend':'ok',por:yo,creado:now}}
- else if(K==='presu'){col=F.comp?'comp':'pers';doc={kind:'presu',nm:t,cat:F.cat,m,per:F.per==='semana'?'semana':'mes',creado:now};if(F.comp)doc.parteS=F.parteS}
+ else if(K==='presu'){col=F.comp?'comp':'pers';doc={kind:'presu',nm:t,cat:F.cats[0],cats:F.cats.slice(),m,per:F.per==='semana'?'semana':'mes',creado:now};if(F.comp)doc.parteS=F.parteS}
  else if(K==='meta'){col='pers';doc={kind:'meta',nm:t,obj:m,ahorrado:num(F.a),fecha:F.mes,creado:now}}
  const ed=F.edit,fr=F.fijoRef,wasNew=!ed;let id;
  try{
@@ -570,6 +576,7 @@ function sheetClick(t,d){
   if(f==='para')F.parteS=v==='custom'?F.parteS:psDe(v);
   else if(f==='n')F.n=+v;
   else if(f==='cat'){F.cat=v;F.catAuto=false}
+  else if(f==='cats'){F.cats=F.cats.includes(v)?F.cats.filter(x=>x!==v):[...F.cats,v]}
   else F[f]=v;
   if(f==='medio'&&F.comp&&TJ[v]&&F.kind==='gasto'&&F.pago!=='ambos')F.pago=TJ[v];
   if(f==='medio'&&TJ[v]===undefined)F.n=1;
