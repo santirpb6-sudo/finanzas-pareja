@@ -254,7 +254,7 @@ const D={movs:[],comp:[],pers:[],cfg:{}};
    comp (compartida nueva): cuota {kind:'cuota',det,cat,tj,c,n,primera,pago,parteS} · fijo {kind:'fijo',nm,cat,m,dia,fr,desde,pagos,pago,parteS} · presu {kind:'presu',nm,cat,m,parteS}
    pers (privada de cada uno): mov {kind:'mov',tipo:'gasto'|'ingreso',fecha,det,cat,monto,medio,sub,metaId} · cuota · fijo · presu · meta {kind:'meta',nm,obj,ahorrado,fecha} */
 const mine=x=>(S.yo==='santi'?(x.parteS??50):100-(x.parteS??50))/100;
-const pocket=x=>x.tipo==='saldo'?(x.estado==='pend'?0:(x.de===S.yo?x.monto:-x.monto)):(x.pago===S.yo?x.monto:x.pago==='ambos'?x.monto/2:0);
+const pocket=x=>x.tipo==='gasto'?x.monto*mine(x):0;
 const cuotaNum=(q,k)=>mdiff(q.primera,k)+1;
 const due=(q,k)=>{const i=cuotaNum(q,k);return i>=1&&i<=q.n};
 const fijoEn=(f,k)=>{if(f.hasta&&k>f.hasta)return 0;const d=mdiff(f.desde||M0,k);if(d<0)return 0;return f.fr==='mensual'?f.m:f.fr==='bimestral'?(d%2===0?f.m:0):(d%12===0?f.m:0)};
@@ -264,7 +264,8 @@ const ownMovs=k=>[...D.pers.filter(x=>x.kind==='mov'&&x.fecha&&x.fecha.slice(0,7
 function resumen(k){let santi=0,meli=0,total=0,b=0;
  for(const x of shMovs(k)){if(x.tipo==='gasto'){total+=x.monto;const ps=x.monto*(x.parteS??50)/100;
    if(x.pago==='ambos'){santi+=x.monto/2;meli+=x.monto/2;b+=x.monto/2-ps}else{if(x.pago==='santi')santi+=x.monto;else meli+=x.monto;b+=x.pago==='santi'?x.monto-ps:-ps}}
-  else if(x.tipo==='saldo'&&x.estado!=='pend')b+=x.de==='meli'?-x.monto:x.monto}
+  else if(x.tipo==='saldo'&&x.estado!=='pend')b+=x.de==='meli'?-x.monto:x.monto;
+  else if(x.tipo==='ajuste')b+=x.acr==='santi'?x.monto:-x.monto}
  return{santi,meli,total,b:S.yo==='santi'?b:-b}}
 const cfg=()=>({sueldo:0,ahorro:20,...D.cfg});
 function personal(k){const own=ownMovs(k),sh=shMovs(k);
@@ -294,6 +295,8 @@ function row(x){
  const nw=S.lastNew&&(S.lastNew===x.id||S.lastNew===x.ref)?' new':'';const o=NAME[other(S.yo)];
  const ed=`data-ed="${x.col}:${x.virt?x.ref:x.id}"`;
  const cq=x.virt?(x.n===1?` · 1 pago${x.compra?' · compra '+x.compra.slice(8,10)+'/'+x.compra.slice(5,7):''}`:` · cuota ${x.num} de ${x.n}`):'';
+ if(x.tipo==='ajuste'){const t=S.mod==='pareja'?`${NAME[other(x.acr)]} le debía a ${NAME[x.acr]}`:(x.acr===S.yo?`${o} te debía`:`Le debías a ${o}`);
+  return `<div class="it${nw}" ${ed}><div class="cat" style="background:var(--soft)">↺</div><div><div class="t"><span class="tag">Saldo anterior</span>${esc(t)}</div><div class="s">No es gasto · solo suma a quién le debe a quién</div></div><div class="m">${f0(x.monto)}</div></div>`}
  if(x.tipo==='saldo'){const yoDi=x.de===S.yo;const pend=x.estado==='pend';
   const t=S.mod==='pareja'?`${NAME[x.de]} le pasó a ${NAME[other(x.de)]}`:(yoDi?`Le pasaste a ${o}`:`${o} te pasó`);
   return `<div class="it${pend?' faded':''}${nw}" ${ed}><div class="cat" style="background:var(--soft)">⇄</div><div><div class="t">${pend?'<span class="tag w">Sin confirmar</span>':''}${esc(t)}</div><div class="s">Pago entre ustedes</div></div><div class="m">${f0(x.monto)}</div></div>`}
@@ -418,22 +421,22 @@ let F=null;
 const pills=(f,arr,cur)=>`<div class="pills">${arr.map(([v,l])=>`<button data-f="${f}" data-v="${esc(v)}" class="${String(cur)===String(v)?'on':''}">${l}</button>`).join('')}</div>`;
 const paraDe=ps=>ps===50?'ambos':(S.yo==='santi')===(ps===100)?'yo':ps===0||ps===100?'otro':'custom';
 const psDe=p=>p==='ambos'?50:p==='yo'?(S.yo==='santi'?100:0):(S.yo==='santi'?0:100);
-function nuevoF(kind,extra){return Object.assign({kind,m:'',t:'',cat:'',catAuto:true,medio:'MP',n:1,x:1,tot:3,cats:[],per:'mes',fr:'mensual',dia:'10',fecha:HOY,comp:S.mod==='pareja',pago:S.yo,parteS:50,sub:'dj',metaId:'',de:S.yo,obj:'',a:'',mes:addM(M0,12),edit:null,delAsk:false},extra||{})}
+function nuevoF(kind,extra){return Object.assign({kind,m:'',t:'',cat:'',catAuto:true,medio:'MP',n:1,x:1,tot:3,cats:[],per:'mes',fr:'mensual',dia:'10',fecha:HOY,comp:S.mod==='pareja',pago:S.yo,parteS:50,sub:'dj',metaId:'',de:S.yo,acr:S.yo,obj:'',a:'',mes:addM(M0,12),edit:null,delAsk:false},extra||{})}
 function openSheet(f){F=f;drawSheet();$('layer').classList.add('open');document.body.style.overflow='hidden'}
 function closeSheet(){$('layer').classList.remove('open');document.body.style.overflow='';F=null}
-const TIT={gasto:'Anotar gasto',cuota:'Cuota del resumen',fijo:'Gasto fijo',ingreso:'Ingreso',saldo:'Pago entre ustedes',presu:'Presupuesto',meta:'Meta',ajustes:'Ajustes'};
+const TIT={gasto:'Anotar gasto',cuota:'Cuota del resumen',fijo:'Gasto fijo',ingreso:'Ingreso',saldo:'Pago entre ustedes',ajuste:'Saldo anterior',presu:'Presupuesto',meta:'Meta',ajustes:'Ajustes'};
 function drawSheet(){
  if(F.kind==='ajustes')return drawAjustes();
  const K=F.kind,per=S.mod==='personal';
- const kinds=per?[['gasto','Gasto'],['cuota','Cuota'],['fijo','Fijo'],['ingreso','Ingreso']]:[['gasto','Gasto'],['cuota','Cuota'],['fijo','Fijo']];
- const showSeg=!F.edit&&!F.fijoRef&&['gasto','cuota','fijo','ingreso'].includes(K);
+ const kinds=per?[['gasto','Gasto'],['cuota','Cuota'],['fijo','Fijo'],['ingreso','Ingreso']]:[['gasto','Gasto'],['cuota','Cuota'],['fijo','Fijo'],['ajuste','Saldo ant.']];
+ const showSeg=!F.edit&&!F.fijoRef&&['gasto','cuota','fijo','ingreso','ajuste'].includes(K);
  const ph={gasto:'Ej: súper, nafta, cena',cuota:'Qué compraste. Ej: heladera',fijo:'Nombre. Ej: alquiler, gimnasio',ingreso:'Nota. Ej: fecha en Rosario',presu:'Nombre. Ej: Gustos, Comida',meta:'Nombre. Ej: casa, viaje'}[K];
  const mph={cuota:'Valor de la cuota',presu:'Monto',meta:'Objetivo'}[K]||'0';
  $('sheet').innerHTML=`<div class="grab"></div><h4>${F.edit?'Corregir':TIT[K]}<button data-a="cerrar">Cancelar</button></h4>
 ${showSeg?`<div class="seg">${kinds.map(([v,l])=>`<button data-kind="${v}" class="${K===v?'on':''}">${l}</button>`).join('')}</div>`:''}
 ${K==='meta'?`<input id="f-t" class="txt" style="margin:0 0 8px" placeholder="${ph}" value="${esc(F.t)}">`:''}
 <div class="amt"><span>$</span><input id="f-m" inputmode="numeric" autocomplete="off" placeholder="${mph}" value="${F.m?num(F.m).toLocaleString('es-AR'):''}"></div>
-${K!=='saldo'&&K!=='meta'?`<input id="f-t" class="txt" placeholder="${ph}" autocomplete="off" value="${esc(F.t)}">`:''}
+${K!=='saldo'&&K!=='meta'&&K!=='ajuste'?`<input id="f-t" class="txt" placeholder="${ph}" autocomplete="off" value="${esc(F.t)}">`:''}
 ${K==='meta'?`<div class="sw"><span>Ya ahorrado</span><input id="f-a" inputmode="numeric" style="width:150px;text-align:right" value="${F.a?num(F.a).toLocaleString('es-AR'):''}" placeholder="0"></div>`:''}
 <div id="srest"></div><div id="sprev"></div><div id="sact"></div>`;
  drawRest();drawPrev();drawAct();
@@ -454,6 +457,7 @@ function drawRest(){
  else if(K==='fijo'){h=catP()+`<div class="slab">Cada cuánto</div>${pills('fr',[['mensual','Mensual'],['bimestral','Bimestral'],['anual','Anual']],F.fr)}
 <div class="sw"><span>Vence el día</span><input id="f-d" inputmode="numeric" style="width:64px;text-align:center" value="${esc(F.dia)}"></div>`+(F.fr!=='mensual'?`<div class="slab">Próximo vencimiento</div>${pills('desde',[0,1,2,3,4,5].map(i=>[addM(M0,i),mCorto(addM(M0,i))]),F.desde||M0)}`:'')+compT;if(F.comp)h+=quien('¿Quién lo paga?',false)+para()}
  else if(K==='ingreso'){const metas=D.pers.filter(m=>m.kind==='meta');h=`<div class="slab">Qué es</div>${pills('sub',Object.entries(SUBS),F.sub)}`+(metas.length?`<div class="slab">¿Va a una meta?</div>${pills('metaId',[['','No']].concat(metas.map(m=>[m.id,esc(m.nm)])),F.metaId)}`:'')+fecha}
+ else if(K==='ajuste'){h=`<div class="slab">De antes de usar la app</div>${pills('acr',[[S.yo,o+' me debe'],[other(S.yo),'Yo le debo a '+o]],F.acr)}<p class="hint">Cargá solo la diferencia. No cuenta como gasto en Pareja ni en el Personal: solo suma a quién le debe a quién.</p>`+fecha}
  else if(K==='saldo'){h=`<div class="slab">Quién le pasó plata a quién</div>${pills('de',[[S.yo,'Yo le pasé a '+o],[other(S.yo),o+' me pasó']],F.de)}`+fecha+(F.de===S.yo?`<p class="hint">Queda "sin confirmar" hasta que ${o} diga que le llegó.</p>`:'')}
  else if(K==='presu'){const pc=per&&!F.comp?'pers':'comp';const oid=F.edit&&F.edit.id;h=`<div class="slab">Categorías que entran (tocá varias)</div><div class="pills">${CATS.map(c=>c[0]).map(c=>{const o=D[pc].find(p=>p.kind==='presu'&&p.id!==oid&&pcats(p).includes(c));return o?`<button disabled>${CAT(c)[1]} ${CAT(c)[2]} · en ${esc(o.nm)}</button>`:`<button data-f="cats" data-v="${c}" class="${F.cats.includes(c)?'on':''}">${CAT(c)[1]} ${CAT(c)[2]}</button>`}).join('')}</div><div class="slab">Cada cuánto</div>${pills('per',[['mes','Por mes'],['semana','Por semana']],F.per)}`+(per?compT:'')+(F.comp?para():'')}
  else if(K==='meta'){h=`<div class="sw"><span>Para cuándo</span><input id="f-mes" type="month" value="${esc(F.mes)}"></div>`}
@@ -465,7 +469,7 @@ function drawPrev(){
  if(K==='gasto'&&m){const card=TJ[F.medio]!==undefined,n=card&&!F.edit?F.n:1;
   if(card&&n===1){const k1=primeraCuota(F.fecha),r=F.comp?yo(F.parteS):1;h=`<div><span>Se paga el 4 de ${mNom(k1)}</span><b>${f0(m)}</b></div><div><span>Este mes no se descuenta</span></div><div><span>En tu Proyección</span><b>${f0(m*r)}</b></div>${F.comp?`<div><span>En la de ${o}</span><b>${f0(m*(1-r))}</b></div>`:''}`}
   else if(n>1){const c=m/n;h=`<div><span>${n} cuotas de</span><b>${f0(c)}</b></div><div><span>Desde ${mNom(primeraCuota(F.fecha))} hasta ${mNom(addM(primeraCuota(F.fecha),n-1))}</span></div><div><span>En tu Proyección, por mes</span><b>${f0(F.comp?c*yo(F.parteS):c)}</b></div>${F.comp?`<div><span>En la de ${o}, por mes</span><b>${f0(c*(1-yo(F.parteS)))}</b></div>`:''}`}
-  else if(F.comp){const p=F.pago===S.yo?m:F.pago==='ambos'?m/2:0;if(F.parteS%50)h+=`<div><span>Tu parte ${f0(m*yo(F.parteS))} · ${o} ${f0(m*(1-yo(F.parteS)))}</span></div>`;const deb=F.pago==='ambos'?m/2-m*yo(F.parteS):F.pago===S.yo?m*(1-yo(F.parteS)):-m*yo(F.parteS);
+  else if(F.comp){const p=m*yo(F.parteS);if(F.parteS%50)h+=`<div><span>Tu parte ${f0(m*yo(F.parteS))} · ${o} ${f0(m*(1-yo(F.parteS)))}</span></div>`;const deb=F.pago==='ambos'?m/2-m*yo(F.parteS):F.pago===S.yo?m*(1-yo(F.parteS)):-m*yo(F.parteS);
    h+=`<div><span>En Pareja</span><b>${f0(m)}</b></div><div><span>En tu Personal</span><b>${p?'−'+f0(p):'$ 0'}</b></div><div><span>${Math.abs(deb)<1?'Nadie le debe a nadie':deb>0?o+' te debe':'Le debés a '+o}</span><b>${Math.abs(deb)<1?'':f0(Math.abs(deb))}</b></div>`}
   else h=`<div><span>${F.cat?esc(CAT(F.cat)[2]):'Elegí una categoría'} · ${F.medio}</span><b>−${f0(m)}</b></div>`}
  if(K==='cuota'&&m){const left=F.tot-F.x+1;const r=F.comp?yo(F.parteS):1;h=`<div><span>Quedan ${left} ${left>1?'cuotas':'cuota'}, hasta ${mNom(addM(F.edit?M0:proxResumen(),left-1))}</span><b>${f0(m*left)}</b></div><div><span>En tu Proyección, por mes</span><b>${f0(m*r)}</b></div>${F.comp?`<div><span>En la de ${o}, por mes</span><b>${f0(m*(1-r))}</b></div>`:''}`}
@@ -491,7 +495,8 @@ function drawAjustes(){const c=cfg();
 /* cargar en el formulario un registro existente */
 function openEdit(ref){const[col,id]=ref.split(':');const x=(D[col]||[]).find(y=>y.id===id);if(!x)return;
  let f;const base={edit:{col,id},catAuto:false};
- if(col==='movs'&&x.tipo==='saldo')f=nuevoF('saldo',{...base,m:String(x.monto),fecha:x.fecha,de:x.de,tipoOrig:'saldo'});
+ if(col==='movs'&&x.tipo==='ajuste')f=nuevoF('ajuste',{...base,m:String(x.monto),fecha:x.fecha,acr:x.acr});
+ else if(col==='movs'&&x.tipo==='saldo')f=nuevoF('saldo',{...base,m:String(x.monto),fecha:x.fecha,de:x.de,tipoOrig:'saldo'});
  else if(col==='movs')f=nuevoF('gasto',{...base,m:String(x.monto),t:x.det===CAT(x.cat)[2]?'':x.det,cat:x.cat,fecha:x.fecha,comp:true,pago:x.pago,parteS:x.parteS??50,medio:x.medio||'MP'});
  else if(x.kind==='mov'&&x.tipo==='ingreso')f=nuevoF('ingreso',{...base,m:String(x.monto),t:x.det||'',sub:x.sub||'otro',metaId:x.metaId||'',fecha:x.fecha,comp:false});
  else if(x.kind==='mov')f=nuevoF('gasto',{...base,m:String(x.monto),t:x.det===CAT(x.cat)[2]?'':x.det,cat:x.cat,fecha:x.fecha,medio:x.medio||'MP',comp:false});
@@ -511,6 +516,7 @@ async function guardar(){
  else if(K==='cuota'){col=F.comp?'comp':'pers';const primera=F.edit&&F.primera0&&F.x===F.x0?F.primera0:addM(F.edit?M0:proxResumen(),-(F.x-1));doc={kind:'cuota',det:t||CAT(F.cat||'otros')[2],cat:F.cat||guess(t)||'otros',tj:F.medio==='Santander'?'Santander':'BBVA',c:m,n:F.tot,primera,creado:now};if(F.edit&&F.compra0)doc.compra=F.compra0;if(F.comp)Object.assign(doc,{pago:F.pago,parteS:F.parteS,por:yo})}
  else if(K==='fijo'){col=F.comp?'comp':'pers';doc={kind:'fijo',nm:t,cat:F.cat||guess(t)||'casa',m,dia:Math.min(31,Math.max(1,+F.dia||10)),fr:F.fr,desde:F.fr==='mensual'?(F.desde||M0):(F.desde||M0),pagos:F.pagos||{},creado:now};if(F.comp)Object.assign(doc,{pago:F.pago,parteS:F.parteS,por:yo})}
  else if(K==='ingreso'){col='pers';doc={kind:'mov',tipo:'ingreso',sub:F.sub,fecha:F.fecha,det:t||SUBS[F.sub],monto:m,metaId:F.metaId||'',creado:now}}
+ else if(K==='ajuste'){col='movs';doc={tipo:'ajuste',fecha:F.fecha,monto:m,acr:F.acr,det:'Saldo anterior',por:yo,creado:now}}
  else if(K==='saldo'){col='movs';doc={tipo:'saldo',fecha:F.fecha,monto:m,de:F.de,estado:F.de===yo?'pend':'ok',por:yo,creado:now}}
  else if(K==='presu'){col=F.comp?'comp':'pers';doc={kind:'presu',nm:t,cat:F.cats[0],cats:F.cats.slice(),m,per:F.per==='semana'?'semana':'mes',creado:now};if(F.comp)doc.parteS=F.parteS}
  else if(K==='meta'){col='pers';doc={kind:'meta',nm:t,obj:m,ahorrado:num(F.a),fecha:F.mes,creado:now}}
@@ -530,7 +536,8 @@ async function guardar(){
   else if(doc.kind==='presu'||doc.kind==='meta'){S.tab='presu'}
   else if(fr){msg='Marcado como pagado.'}
   else{S.tab='inicio';if(shared)msg=S.mod==='pareja'?'Guardado. También quedó en tu Personal.':'Guardado en tu Personal y en Pareja.'}
-  if(shared&&!fr)go=S.mod==='pareja'?'personal':'pareja'}
+  if(K==='ajuste'){msg='Saldo anterior cargado.'}
+  else if(shared&&!fr)go=S.mod==='pareja'?'personal':'pareja'}
  closeSheet();render();toast(msg,go);
  const n=document.querySelector('.new');if(n)n.scrollIntoView({block:'center',behavior:'smooth'});
 }
