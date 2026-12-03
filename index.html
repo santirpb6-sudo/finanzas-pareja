@@ -443,7 +443,7 @@ function drawRest(){
  const catP=list=>`<div class="slab">Categoría</div>${pills('cat',(list||CATS.map(c=>c[0])).map(c=>[c,CAT(c)[1]+' '+CAT(c)[2]]),F.cat)}`;
  const compT=per&&!(F.edit&&F.edit.col==='movs'&&F.tipoOrig==='saldo')?`<div class="sw"><span>Compartido con ${o}</span><button class="tg ${F.comp?'on':''}" data-a="comp" aria-label="Compartido"></button></div>`:'';
  const quien=(lbl,ambos)=>`<div class="slab">${lbl}</div>${pills('pago',[[S.yo,'Yo'],[other(S.yo),o]].concat(ambos?[['ambos','Los dos']]:[]),F.pago)}`;
- const para=()=>{const p=paraDe(F.parteS);return `<div class="slab">¿Para quién?</div>${pills('para',[['ambos','Los dos'],['yo','Solo yo'],['otro','Solo '+o]].concat(p==='custom'?[['custom',`${F.parteS}/${100-F.parteS}`]]:[]),p)}`};
+ const para=()=>{const p=F.pcOpen?'custom':paraDe(F.parteS);const yp=S.yo==='santi'?F.parteS:100-F.parteS;return `<div class="slab">¿Para quién?</div>${pills('para',[['ambos','Los dos'],['yo','Solo yo'],['otro','Solo '+o],['custom','Otro %']],p)}`+(p==='custom'?`<div class="slab">Vos / ${o}</div>${pills('pct',[10,20,30,40,50,60,70,80,90].map(x=>[x,x+'/'+(100-x)]),yp)}`:'')};
  const fecha=`<div class="sw"><span>Fecha</span><input id="f-fecha" type="date" value="${esc(F.fecha)}"></div>`;
  if(K==='gasto'){const card=TJ[F.medio]!==undefined;
   h=catP()+`<div class="slab">Cómo se pagó</div>${pills('medio',MEDIOS.map(x=>[x,x]),F.medio)}`;
@@ -465,8 +465,8 @@ function drawPrev(){
  if(K==='gasto'&&m){const card=TJ[F.medio]!==undefined,n=card&&!F.edit?F.n:1;
   if(card&&n===1){const k1=primeraCuota(F.fecha),r=F.comp?yo(F.parteS):1;h=`<div><span>Se paga el 4 de ${mNom(k1)}</span><b>${f0(m)}</b></div><div><span>Este mes no se descuenta</span></div><div><span>En tu Proyección</span><b>${f0(m*r)}</b></div>${F.comp?`<div><span>En la de ${o}</span><b>${f0(m*(1-r))}</b></div>`:''}`}
   else if(n>1){const c=m/n;h=`<div><span>${n} cuotas de</span><b>${f0(c)}</b></div><div><span>Desde ${mNom(primeraCuota(F.fecha))} hasta ${mNom(addM(primeraCuota(F.fecha),n-1))}</span></div><div><span>En tu Proyección, por mes</span><b>${f0(F.comp?c*yo(F.parteS):c)}</b></div>${F.comp?`<div><span>En la de ${o}, por mes</span><b>${f0(c*(1-yo(F.parteS)))}</b></div>`:''}`}
-  else if(F.comp){const p=F.pago===S.yo?m:F.pago==='ambos'?m/2:0;const deb=F.pago==='ambos'?m/2-m*yo(F.parteS):F.pago===S.yo?m*(1-yo(F.parteS)):-m*yo(F.parteS);
-   h=`<div><span>En Pareja</span><b>${f0(m)}</b></div><div><span>En tu Personal</span><b>${p?'−'+f0(p):'$ 0'}</b></div><div><span>${Math.abs(deb)<1?'Nadie le debe a nadie':deb>0?o+' te debe':'Le debés a '+o}</span><b>${Math.abs(deb)<1?'':f0(Math.abs(deb))}</b></div>`}
+  else if(F.comp){const p=F.pago===S.yo?m:F.pago==='ambos'?m/2:0;if(F.parteS%50)h+=`<div><span>Tu parte ${f0(m*yo(F.parteS))} · ${o} ${f0(m*(1-yo(F.parteS)))}</span></div>`;const deb=F.pago==='ambos'?m/2-m*yo(F.parteS):F.pago===S.yo?m*(1-yo(F.parteS)):-m*yo(F.parteS);
+   h+=`<div><span>En Pareja</span><b>${f0(m)}</b></div><div><span>En tu Personal</span><b>${p?'−'+f0(p):'$ 0'}</b></div><div><span>${Math.abs(deb)<1?'Nadie le debe a nadie':deb>0?o+' te debe':'Le debés a '+o}</span><b>${Math.abs(deb)<1?'':f0(Math.abs(deb))}</b></div>`}
   else h=`<div><span>${F.cat?esc(CAT(F.cat)[2]):'Elegí una categoría'} · ${F.medio}</span><b>−${f0(m)}</b></div>`}
  if(K==='cuota'&&m){const left=F.tot-F.x+1;const r=F.comp?yo(F.parteS):1;h=`<div><span>Quedan ${left} ${left>1?'cuotas':'cuota'}, hasta ${mNom(addM(F.edit?M0:proxResumen(),left-1))}</span><b>${f0(m*left)}</b></div><div><span>En tu Proyección, por mes</span><b>${f0(m*r)}</b></div>${F.comp?`<div><span>En la de ${o}, por mes</span><b>${f0(m*(1-r))}</b></div>`:''}`}
  if(K==='fijo'&&m){const r=F.comp?yo(F.parteS):1;h=`<div><span>En tu Proyección</span><b>${f0(m*r)} ${F.fr==='mensual'?'por mes':F.fr==='bimestral'?'cada 2 meses':'por año'}</b></div>${F.comp?`<div><span>En Pareja, fijos de la casa</span><b>${f0(m)}</b></div>`:''}`}
@@ -573,7 +573,8 @@ function sheetClick(t,d){
  if(d.st){if(d.st==='x-')F.x=Math.max(1,F.x-1);if(d.st==='x+')F.x=Math.min(F.tot,F.x+1);if(d.st==='t-'){F.tot=Math.max(2,F.tot-1);F.x=Math.min(F.x,F.tot)}if(d.st==='t+')F.tot=Math.min(48,F.tot+1);drawRest();drawPrev();return}
  if(d.f){const f=d.f,v=d.v;
   if(F.kind==='ajustes'){if(f==='tema'){S.tema=v;LS.set('fin-tema',v);render();drawAjustes()}if(f==='ahorro'){F.ahorroSel=+v;t.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===t))}return}
-  if(f==='para')F.parteS=v==='custom'?F.parteS:psDe(v);
+  if(f==='para'){F.pcOpen=v==='custom';F.parteS=v==='custom'?F.parteS:psDe(v)}
+  else if(f==='pct')F.parteS=S.yo==='santi'?+v:100-(+v);
   else if(f==='n')F.n=+v;
   else if(f==='cat'){F.cat=v;F.catAuto=false}
   else if(f==='cats'){F.cats=F.cats.includes(v)?F.cats.filter(x=>x!==v):[...F.cats,v]}
