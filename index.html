@@ -119,6 +119,7 @@ button{font:inherit;color:inherit}
 .lnk span{font-size:14px;color:var(--pri);font-weight:600;white-space:nowrap}
 .msel{display:flex;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:10px}
 .msel button{border:0;background:transparent;color:var(--pri);font-size:22px;width:44px;height:36px;cursor:pointer;border-radius:10px}
+.msel button:disabled{opacity:.25}
 .msel b{font-size:15px}
 .msel b:first-letter{text-transform:uppercase}
 .split{display:flex;height:14px;border-radius:9px;overflow:hidden;margin:6px 0 8px;background:var(--soft)}
@@ -331,7 +332,7 @@ function guess(t){const s=' '+norm(t)+' ';for(const c of CATS)if(c[4].some(k=>s.
 const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const pad=n=>String(n).padStart(2,'0');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
-let HOY=today(),M0=HOY.slice(0,7);
+let HOY=today(),M0=HOY.slice(0,7);const INI='2026-12';
 const addM=(k,n)=>{let[y,m]=k.split('-').map(Number);m+=n;y+=Math.floor((m-1)/12);m=((m-1)%12+12)%12+1;return y+'-'+pad(m)};
 const mdiff=(a,b)=>{const[ya,ma]=a.split('-').map(Number),[yb,mb]=b.split('-').map(Number);return (yb-ya)*12+(mb-ma)};
 const mNom=k=>MES[+k.split('-')[1]-1];
@@ -392,7 +393,7 @@ const PGT={movs:'Movimientos',proy:'Próximos pagos',presu:'Presupuestos',cat:'P
 function hdr(){return `<div class="top"><div class="hi"><small>${greet()}</small><b>Hola, ${NAME[S.yo]}</b></div><div class="av"><div class="ic" data-a="ajustes" role="button" aria-label="Ajustes">${svg('gear')}</div></div></div>`}
 function top(){return `<div class="pg"><button class="bk" data-tab="inicio" aria-label="Volver">‹</button><h2>${S.tab==='presu'&&S.mod==='pareja'?'Presupuestos juntos':S.tab==='cuenta'?(Math.abs(resumen(S.mes).b)<0.5?'Están a mano':resumen(S.mes).b>0?'Te deben':'Debés'):PGT[S.tab]||''}</h2><small style="color:var(--mut);font-weight:700">${MODN[S.mod]}</small></div>`}
 const mny=n=>S.oc?'$ ••••':f0(n);
-const mesBar=()=>`<div class="mbar"><b>${MODN[S.mod]}</b><span class="mnav"><button data-mes="-1" aria-label="Mes anterior">‹</button><span>${mNom(S.mes)[0].toUpperCase()+mNom(S.mes).slice(1)}</span><button data-mes="1" aria-label="Mes siguiente" ${S.mes>=M0?'disabled':''}>›</button></span></div>`;
+const mesBar=()=>`<div class="mbar"><b>${MODN[S.mod]}</b><span class="mnav"><button data-mes="-1" aria-label="Mes anterior" ${S.mes<=INI?'disabled':''}>‹</button><span>${mNom(S.mes)[0].toUpperCase()+mNom(S.mes).slice(1)}</span><button data-mes="1" aria-label="Mes siguiente" ${S.mes>=M0?'disabled':''}>›</button></span></div>`;
 const gPers=k=>{const own=ownMovs(k).filter(x=>x.tipo==='gasto'),sh=shMovs(k).filter(x=>x.tipo==='gasto');return{a:own.filter(x=>!x.virt).reduce((s,x)=>s+x.monto,0),b:own.filter(x=>x.virt).reduce((s,x)=>s+x.monto,0),c:sh.reduce((s,x)=>s+pocket(x),0)}};
 const catVals=(k,per)=>{const o={};const add=(c,v)=>{if(v>0.5)o[c]=(o[c]||0)+v};if(per){ownMovs(k).filter(x=>x.tipo==='gasto').forEach(x=>add(x.cat,x.monto));shMovs(k).filter(x=>x.tipo==='gasto').forEach(x=>add(x.cat,pocket(x)))}else shMovs(k).filter(x=>x.tipo==='gasto').forEach(x=>add(x.cat,x.monto));return Object.entries(o).sort((a,b)=>b[1]-a[1])};
 const totMes=(k,per)=>catVals(k,per).reduce((a,e)=>a+e[1],0);
@@ -418,7 +419,7 @@ function vHome(){const k=S.mes,per=S.mod==='personal',nx=addM(M0,1);let h=hdr()+
 <div class="lnk" data-tab="presu"><div><small>Presupuestos juntos</small><b>${D.comp.filter(p=>p.kind==='presu').length}</b></div><span>Ver ›</span></div>`}
  return h+todoBox()}
 function vCats(){const k=S.mes,per=S.mod==='personal',e=catVals(k,per),tot=e.reduce((a,b)=>a+b[1],0),mx=e.length?e[0][1]:1;
- const ms=[-5,-4,-3,-2,-1,0].map(i=>addM(M0,i)),mv=ms.map(m=>totMes(m,per)),mm=Math.max(1,...mv);
+ const ms=[-5,-4,-3,-2,-1,0].map(i=>addM(M0,i)).filter(m=>m>=INI),mv=ms.map(m=>totMes(m,per)),mm=Math.max(1,...mv);
  return top()+`<div class="bars"><div class="l" style="display:flex;justify-content:space-between;font-size:14px;color:var(--mut)"><span>Mes a mes</span><span>tocá un mes</span></div><div class="mcols">${ms.map((m,i)=>`<button class="${m===k?'on':''}" data-setmes="${m}"><em>${mv[i]?(mv[i]>=1e6?'$'+(mv[i]/1e6).toFixed(1).replace('.',',')+'M':'$'+Math.round(mv[i]/1000)+'k'):''}</em><i style="height:${Math.max(3,mv[i]/mm*100)}%"></i>${mCorto(m)}</button>`).join('')}</div></div>
 <div class="gsum"><small>${mNom(k)[0].toUpperCase()+mNom(k).slice(1)}${per?' · tu parte':''}</small><b>${f0(tot)}</b></div>
 <div class="bars">${e.map(([c,v])=>`<div class="hb" data-fcat="${c}">${catIc(c)}<div><div class="l"><b>${esc(CAT(c)[2])}</b><span>${Math.round(v/tot*100)}%</span></div><div class="trk"><span style="width:${v/mx*100}%"></span></div></div><b class="hv">${f0(v)}</b></div>`).join('')||'<div class="empty">Sin gastos en este mes.</div>'}</div><p class="hint">Tocá una categoría para ver sus gastos.</p>`}
@@ -434,7 +435,7 @@ function vCuenta(){const k=S.mes,r=resumen(k),b=r.b;const yoS=S.yo==='santi';con
 <div class="sec"><h3>Resta</h3><span>${f0(sn)}</span></div><div class="list dl">${neg.map(rowC).join('')||'<div class="empty">Nada este mes.</div>'}</div>
 <div class="bars cta" style="margin-top:12px"><div><span>Suma</span><b>+${f0(sp).replace('−','')}</b></div><div><span>Resta</span><b>${f0(sn)}</b></div><div class="tot"><span>${b>0.5?'Te deben':b<-0.5?'Debés':'Están a mano'}</span><b>${f0(Math.abs(b))}</b></div></div>
 <div class="acts one"><button data-open="ajuste">Cargar saldo anterior</button></div>`}
-const mesSel=()=>`<div class="msel"><button data-mes="-1" aria-label="Mes anterior">‹</button><b>${mNomY(S.mes)}</b><button data-mes="1" aria-label="Mes siguiente">›</button></div>`;
+const mesSel=()=>`<div class="msel"><button data-mes="-1" aria-label="Mes anterior" ${S.mes<=INI?'disabled':''}>‹</button><b>${mNomY(S.mes)}</b><button data-mes="1" aria-label="Mes siguiente">›</button></div>`;
 function row(x){
  const nw=S.lastNew&&(S.lastNew===x.id||S.lastNew===x.ref)?' new':'';const o=NAME[other(S.yo)];
  const ed=`data-ed="${x.col}:${x.virt?x.ref:x.id}"`;
@@ -710,7 +711,7 @@ document.addEventListener('click',e=>{
  if(d.tab){S.anim=d.tab==='inicio'?'back':'page';S.tab=d.tab;S.fcat='';render();scrollTo(0,0);return}
  if(d.fcat!==undefined){if(S.tab!=='movs')S.anim='page';S.fcat=d.fcat;S.tab='movs';render();if(S.anim!=='')scrollTo(0,0);return}
  if(d.setmes){S.mes=d.setmes;render();return}
- if(d.mes){const nm=addM(S.mes,+d.mes);if(S.tab!=='movs'&&nm>M0)return;S.mes=nm;render();return}
+ if(d.mes){const nm=addM(S.mes,+d.mes);if(nm<INI||(S.tab!=='movs'&&nm>M0))return;S.mes=nm;render();return}
  if(d.pk){S.pk=+d.pk;render();return}
  if(d.obj){DB.cfg({obj:d.obj});return}
  if(d.filtro){S.filtro=d.filtro;render();return}
